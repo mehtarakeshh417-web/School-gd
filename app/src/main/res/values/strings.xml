@@ -1,0 +1,13 @@
+<resources>
+    <string name="app_name">SchoolScope</string>
+    <string name="brand_tagline">India’s School Workplace &amp; Salary Transparency Platform</string>
+    <string name="nav_home">Home</string>
+    <string name="nav_schools">Schools</string>
+    <string name="nav_salaries">Salaries</string>
+    <string name="nav_jobs">Jobs</string>
+    <string name="nav_hub">Hub</string>
+    <string name="cta_write_review">Write a Review</string>
+    <string name="cta_find_jobs">Find Teaching Jobs</string>
+    <string name="sign_in_google">Sign in with Google</string>
+    <string name="sign_out">Sign Out</string>
+</resources>

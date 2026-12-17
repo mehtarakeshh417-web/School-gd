@@ -1,0 +1,309 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated SchoolScope user profile and selected workspace view mode",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "displayName": { "type": "string" },
+        "accountMode": { "type": "string", "enum": ["TEACHER", "JOB_SEEKER", "PARENT", "EMPLOYER"] },
+        "designation": { "type": "string" },
+        "city": { "type": "string" },
+        "state": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["userId", "displayName", "accountMode", "createdAt", "updatedAt"]
+    },
+    "SavedItem": {
+      "title": "SavedItem",
+      "description": "User-bookmarked school or teaching job",
+      "type": "object",
+      "properties": {
+        "itemId": { "type": "string" },
+        "itemType": { "type": "string", "enum": ["SCHOOL", "JOB"] },
+        "title": { "type": "string" },
+        "subtitle": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["itemId", "itemType", "title", "subtitle", "createdAt"]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Platform admin authorization marker",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "email": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["userId", "email", "createdAt"]
+    },
+    "School": {
+      "title": "School",
+      "description": "Indian school profile with board, type, location, and aggregated ratings",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string" },
+        "claimedByUid": { "type": "string" },
+        "name": { "type": "string" },
+        "city": { "type": "string" },
+        "district": { "type": "string" },
+        "state": { "type": "string" },
+        "pinCode": { "type": "string" },
+        "address": { "type": "string" },
+        "board": { "type": "string", "enum": ["CBSE", "ICSE", "CISCE", "IB", "Cambridge", "State Board"] },
+        "schoolType": { "type": "string", "enum": ["Private", "Government", "Aided", "International", "Kendriya Vidyalaya", "Jawahar Navodaya Vidyalaya", "Religious/Minority"] },
+        "classesOffered": { "type": "string" },
+        "establishedYear": { "type": "integer" },
+        "website": { "type": "string" },
+        "contactEmail": { "type": "string" },
+        "logoInitials": { "type": "string" },
+        "verified": { "type": "boolean" },
+        "sponsored": { "type": "boolean" },
+        "active": { "type": "boolean" },
+        "avgOverall": { "type": "number" },
+        "avgWorkLife": { "type": "number" },
+        "avgSalary": { "type": "number" },
+        "avgManagement": { "type": "number" },
+        "avgCareerGrowth": { "type": "number" },
+        "avgJobSecurity": { "type": "number" },
+        "avgInfrastructure": { "type": "number" },
+        "reviewCount": { "type": "integer" },
+        "parentRating": { "type": "number" },
+        "parentReviewCount": { "type": "integer" },
+        "activeVacanciesCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["ownerUid", "name", "city", "district", "state", "pinCode", "address", "board", "schoolType", "classesOffered", "establishedYear", "logoInitials", "verified", "sponsored", "active", "avgOverall", "avgWorkLife", "avgSalary", "avgManagement", "avgCareerGrowth", "avgJobSecurity", "avgInfrastructure", "reviewCount", "parentRating", "parentReviewCount", "activeVacanciesCount", "createdAt", "updatedAt"]
+    },
+    "SchoolReview": {
+      "title": "SchoolReview",
+      "description": "Anonymous employee or parent review for a school",
+      "type": "object",
+      "properties": {
+        "schoolId": { "type": "string" },
+        "schoolName": { "type": "string" },
+        "authorUid": { "type": "string" },
+        "employeeReview": { "type": "boolean" },
+        "employeeStatus": { "type": "string", "enum": ["Current Employee", "Former Employee", "Parent"] },
+        "designation": { "type": "string" },
+        "employmentDuration": { "type": "string" },
+        "employmentType": { "type": "string" },
+        "overallRating": { "type": "integer" },
+        "workLifeRating": { "type": "integer" },
+        "salaryRating": { "type": "integer" },
+        "managementRating": { "type": "integer" },
+        "careerGrowthRating": { "type": "integer" },
+        "workEnvironmentRating": { "type": "integer" },
+        "jobSecurityRating": { "type": "integer" },
+        "pros": { "type": "string" },
+        "cons": { "type": "string" },
+        "adviceToManagement": { "type": "string" },
+        "recommendsSchool": { "type": "boolean" },
+        "optionalMonthlyInr": { "type": "integer" },
+        "managementReply": { "type": "string" },
+        "moderationStatus": { "type": "string", "enum": ["APPROVED", "PENDING", "FLAGGED", "REMOVED"] },
+        "piiFlagged": { "type": "boolean" },
+        "helpfulCount": { "type": "integer" },
+        "reportCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["schoolId", "schoolName", "authorUid", "employeeReview", "employeeStatus", "designation", "employmentDuration", "employmentType", "overallRating", "workLifeRating", "salaryRating", "managementRating", "careerGrowthRating", "workEnvironmentRating", "jobSecurityRating", "pros", "cons", "adviceToManagement", "recommendsSchool", "moderationStatus", "piiFlagged", "helpfulCount", "reportCount", "createdAt", "updatedAt"]
+    },
+    "SalaryReport": {
+      "title": "SalaryReport",
+      "description": "Reported or verified Indian school salary benchmark",
+      "type": "object",
+      "properties": {
+        "schoolId": { "type": "string" },
+        "schoolName": { "type": "string" },
+        "authorUid": { "type": "string" },
+        "city": { "type": "string" },
+        "state": { "type": "string" },
+        "designation": { "type": "string" },
+        "experienceYears": { "type": "integer" },
+        "monthlySalaryInr": { "type": "integer" },
+        "annualCtcInr": { "type": "integer" },
+        "employmentType": { "type": "string" },
+        "benefits": { "type": "string" },
+        "verified": { "type": "boolean" },
+        "published": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["schoolId", "schoolName", "authorUid", "city", "state", "designation", "experienceYears", "monthlySalaryInr", "annualCtcInr", "employmentType", "benefits", "verified", "published", "createdAt"]
+    },
+    "JobListing": {
+      "title": "JobListing",
+      "description": "Teaching or non-teaching school vacancy",
+      "type": "object",
+      "properties": {
+        "schoolId": { "type": "string" },
+        "schoolName": { "type": "string" },
+        "employerUid": { "type": "string" },
+        "city": { "type": "string" },
+        "state": { "type": "string" },
+        "board": { "type": "string" },
+        "title": { "type": "string" },
+        "designation": { "type": "string" },
+        "employmentType": { "type": "string", "enum": ["Full-time", "Part-time", "Contractual", "Permanent"] },
+        "minSalaryInr": { "type": "integer" },
+        "maxSalaryInr": { "type": "integer" },
+        "minExperienceYears": { "type": "integer" },
+        "description": { "type": "string" },
+        "requirements": { "type": "string" },
+        "featured": { "type": "boolean" },
+        "open": { "type": "boolean" },
+        "applicantsCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["schoolId", "schoolName", "employerUid", "city", "state", "board", "title", "designation", "employmentType", "minSalaryInr", "maxSalaryInr", "minExperienceYears", "description", "requirements", "featured", "open", "applicantsCount", "createdAt", "updatedAt"]
+    },
+    "JobApplication": {
+      "title": "JobApplication",
+      "description": "Candidate job application scoped to applicant and school employer",
+      "type": "object",
+      "properties": {
+        "jobId": { "type": "string" },
+        "schoolId": { "type": "string" },
+        "schoolName": { "type": "string" },
+        "jobTitle": { "type": "string" },
+        "applicantId": { "type": "string" },
+        "employerUid": { "type": "string" },
+        "applicantName": { "type": "string" },
+        "applicantEmail": { "type": "string" },
+        "designation": { "type": "string" },
+        "experienceYears": { "type": "integer" },
+        "resumeSummary": { "type": "string" },
+        "coverNote": { "type": "string" },
+        "status": { "type": "string", "enum": ["APPLIED", "SHORTLISTED", "INTERVIEW", "REJECTED", "OFFERED"] },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["jobId", "schoolId", "schoolName", "jobTitle", "applicantId", "employerUid", "applicantName", "applicantEmail", "designation", "experienceYears", "resumeSummary", "status", "createdAt", "updatedAt"]
+    },
+    "InterviewExperience": {
+      "title": "InterviewExperience",
+      "description": "Anonymous candidate interview report for an Indian school",
+      "type": "object",
+      "properties": {
+        "schoolId": { "type": "string" },
+        "schoolName": { "type": "string" },
+        "authorUid": { "type": "string" },
+        "designation": { "type": "string" },
+        "difficulty": { "type": "string", "enum": ["Easy", "Moderate", "Hard"] },
+        "roundsCount": { "type": "integer" },
+        "processSummary": { "type": "string" },
+        "questionsAsked": { "type": "string" },
+        "salaryDiscussedInr": { "type": "integer" },
+        "outcome": { "type": "string", "enum": ["Selected", "Rejected", "Pending", "Declined Offer"] },
+        "overallExperience": { "type": "string", "enum": ["Positive", "Neutral", "Negative"] },
+        "published": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["schoolId", "schoolName", "authorUid", "designation", "difficulty", "roundsCount", "processSummary", "questionsAsked", "outcome", "overallExperience", "published", "createdAt"]
+    },
+    "SchoolVerification": {
+      "title": "SchoolVerification",
+      "description": "School claim and verification request",
+      "type": "object",
+      "properties": {
+        "schoolId": { "type": "string" },
+        "schoolName": { "type": "string" },
+        "requesterUid": { "type": "string" },
+        "requesterRole": { "type": "string" },
+        "officialEmail": { "type": "string" },
+        "websiteDomain": { "type": "string" },
+        "documentNote": { "type": "string" },
+        "status": { "type": "string", "enum": ["PENDING", "APPROVED", "REJECTED"] },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["schoolId", "schoolName", "requesterUid", "requesterRole", "officialEmail", "websiteDomain", "documentNote", "status", "createdAt", "updatedAt"]
+    },
+    "ReviewReport": {
+      "title": "ReviewReport",
+      "description": "Abuse or PII report filed against a review",
+      "type": "object",
+      "properties": {
+        "reviewId": { "type": "string" },
+        "schoolId": { "type": "string" },
+        "reporterUid": { "type": "string" },
+        "reason": { "type": "string" },
+        "status": { "type": "string", "enum": ["OPEN", "RESOLVED"] },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp" }
+      },
+      "required": ["reviewId", "schoolId", "reporterUid", "reason", "status", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "UserProfile",
+      "description": "Private user profile and workspace mode"
+    },
+    "/users/{userId}/saved_items/{savedId}": {
+      "schema": "SavedItem",
+      "description": "User saved schools and jobs"
+    },
+    "/admins/{adminUid}": {
+      "schema": "AdminRecord",
+      "description": "Platform admin permissions table"
+    },
+    "/schools/{schoolId}": {
+      "schema": "School",
+      "description": "Public directory of Indian schools"
+    },
+    "/reviews/{reviewId}": {
+      "schema": "SchoolReview",
+      "description": "Anonymous employee and parent school reviews"
+    },
+    "/salaries/{salaryId}": {
+      "schema": "SalaryReport",
+      "description": "Indian school salary insights"
+    },
+    "/jobs/{jobId}": {
+      "schema": "JobListing",
+      "description": "School teaching and non-teaching job listings"
+    },
+    "/job_applications/{applicationId}": {
+      "schema": "JobApplication",
+      "description": "Job applications visible only to applicant, employer, or admin"
+    },
+    "/interviews/{interviewId}": {
+      "schema": "InterviewExperience",
+      "description": "Anonymous interview experiences"
+    },
+    "/school_verifications/{verificationId}": {
+      "schema": "SchoolVerification",
+      "description": "School verification claim requests"
+    },
+    "/review_reports/{reportId}": {
+      "schema": "ReviewReport",
+      "description": "Moderation reports on reviews"
+    },
+    "/users/{userId}/follows/{followId}": {
+      "schema": "FollowItem",
+      "description": "User followed schools, cities, and job categories"
+    },
+    "/reviews/{reviewId}/edit_history/{historyId}": {
+      "schema": "ReviewEditHistory",
+      "description": "Immutable edit history of anonymous reviews"
+    },
+    "/benefits/{benefitId}": {
+      "schema": "SchoolBenefit",
+      "description": "Employee-reported and employer-confirmed school benefits"
+    },
+    "/community_posts/{postId}": {
+      "schema": "CommunityPost",
+      "description": "Educator community discussions and knowledge hub"
+    },
+    "/audit_logs/{logId}": {
+      "schema": "AuditLog",
+      "description": "Admin moderation and verification audit trail"
+    }
+  }
+}

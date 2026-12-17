@@ -1,0 +1,6 @@
+{
+  "name": "SchoolScope",
+  "description": "India's school transparency platform for anonymous employee reviews, salary insights, school comparisons, and teaching jobs.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

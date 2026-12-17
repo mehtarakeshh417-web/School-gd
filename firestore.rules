@@ -1,0 +1,725 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny everything not explicitly matched
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isBootstrappedAdmin() {
+      return isSignedIn() &&
+             'email_verified' in request.auth.token &&
+             request.auth.token.email_verified == true &&
+             'email' in request.auth.token &&
+             request.auth.token.email == 'mehta.rakesh417777@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() ||
+             (isSignedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
+
+    function isRatingInt(val) {
+      return val is int && val >= 1 && val <= 5;
+    }
+
+    // --- Validation Helpers ---
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+             data.accountMode in ['TEACHER', 'JOB_SEEKER', 'PARENT', 'EMPLOYER'] &&
+             (!('designation' in data) || (data.designation is string && data.designation.size() <= 80)) &&
+             (!('city' in data) || (data.city is string && data.city.size() <= 80)) &&
+             (!('state' in data) || (data.state is string && data.state.size() <= 80)) &&
+             (!('qualifications' in data) || (data.qualifications is string && data.qualifications.size() <= 300)) &&
+             (!('skillsSummary' in data) || (data.skillsSummary is string && data.skillsSummary.size() <= 400)) &&
+             (!('experienceYears' in data) || (data.experienceYears is int && data.experienceYears >= 0 && data.experienceYears <= 60)) &&
+             (!('preferredLocations' in data) || (data.preferredLocations is string && data.preferredLocations.size() <= 200)) &&
+             (!('preferredMinSalaryInr' in data) || (data.preferredMinSalaryInr is int && data.preferredMinSalaryInr >= 0 && data.preferredMinSalaryInr <= 2000000)) &&
+             (!('resumeFileName' in data) || (data.resumeFileName is string && data.resumeFileName.size() <= 160)) &&
+             (!('resumeSummary' in data) || (data.resumeSummary is string && data.resumeSummary.size() <= 2500)) &&
+             (!('emailNotificationsEnabled' in data) || data.emailNotificationsEnabled is bool);
+    }
+
+    function isValidSavedItem(data) {
+      return data.itemId is string && data.itemId.size() >= 1 && data.itemId.size() <= 160 &&
+             data.itemType in ['SCHOOL', 'JOB', 'REVIEW', 'COMPARISON'] &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+             data.subtitle is string && data.subtitle.size() <= 300;
+    }
+
+    function isValidFollowItem(data) {
+      return data.targetId is string && data.targetId.size() >= 1 && data.targetId.size() <= 160 &&
+             data.followType in ['SCHOOL', 'CITY', 'CATEGORY'] &&
+             data.label is string && data.label.size() >= 1 && data.label.size() <= 160;
+    }
+
+    function isValidAdmin(data) {
+      return data.userId is string && isValidId(data.userId) &&
+             data.email is string && data.email.size() >= 3 && data.email.size() <= 160;
+    }
+
+    function isValidSchool(data) {
+      return data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128 &&
+             (!('claimedByUid' in data) || (data.claimedByUid is string && data.claimedByUid.size() <= 128)) &&
+             data.name is string && data.name.size() >= 2 && data.name.size() <= 160 &&
+             data.city is string && data.city.size() >= 2 && data.city.size() <= 80 &&
+             data.district is string && data.district.size() >= 2 && data.district.size() <= 80 &&
+             data.state is string && data.state.size() >= 2 && data.state.size() <= 80 &&
+             data.pinCode is string && data.pinCode.matches('^[0-9]{6}$') &&
+             data.address is string && data.address.size() >= 4 && data.address.size() <= 300 &&
+             data.board in ['CBSE', 'ICSE', 'CISCE', 'IB', 'Cambridge', 'State Board'] &&
+             data.schoolType in ['Private', 'Government', 'Aided', 'International', 'Kendriya Vidyalaya', 'Jawahar Navodaya Vidyalaya', 'Religious/Minority'] &&
+             data.classesOffered is string && data.classesOffered.size() >= 1 && data.classesOffered.size() <= 80 &&
+             data.establishedYear is int && data.establishedYear >= 1800 && data.establishedYear <= 2030 &&
+             (!('website' in data) || (data.website is string && data.website.size() <= 200)) &&
+             (!('contactEmail' in data) || (data.contactEmail is string && data.contactEmail.size() <= 160)) &&
+             data.logoInitials is string && data.logoInitials.size() >= 1 && data.logoInitials.size() <= 6 &&
+             data.verified is bool &&
+             data.sponsored is bool &&
+             data.active is bool &&
+             data.avgOverall is number && data.avgOverall >= 0 && data.avgOverall <= 5 &&
+             data.avgWorkLife is number && data.avgWorkLife >= 0 && data.avgWorkLife <= 5 &&
+             data.avgSalary is number && data.avgSalary >= 0 && data.avgSalary <= 5 &&
+             data.avgManagement is number && data.avgManagement >= 0 && data.avgManagement <= 5 &&
+             data.avgCareerGrowth is number && data.avgCareerGrowth >= 0 && data.avgCareerGrowth <= 5 &&
+             data.avgJobSecurity is number && data.avgJobSecurity >= 0 && data.avgJobSecurity <= 5 &&
+             data.avgInfrastructure is number && data.avgInfrastructure >= 0 && data.avgInfrastructure <= 5 &&
+             data.reviewCount is int && data.reviewCount >= 0 &&
+             data.parentRating is number && data.parentRating >= 0 && data.parentRating <= 5 &&
+             data.parentReviewCount is int && data.parentReviewCount >= 0 &&
+             data.activeVacanciesCount is int && data.activeVacanciesCount >= 0;
+    }
+
+    function isValidReview(data) {
+      return data.schoolId is string && isValidId(data.schoolId) &&
+             data.schoolName is string && data.schoolName.size() >= 2 && data.schoolName.size() <= 160 &&
+             data.authorUid is string && data.authorUid.size() >= 1 && data.authorUid.size() <= 128 &&
+             data.employeeReview is bool &&
+             data.employeeStatus in ['Current Employee', 'Former Employee', 'Parent'] &&
+             data.designation is string && data.designation.size() >= 2 && data.designation.size() <= 80 &&
+             data.employmentDuration is string && data.employmentDuration.size() >= 1 && data.employmentDuration.size() <= 60 &&
+             data.employmentType is string && data.employmentType.size() >= 1 && data.employmentType.size() <= 60 &&
+             (!('title' in data) || (data.title is string && data.title.size() <= 120)) &&
+             isRatingInt(data.overallRating) &&
+             isRatingInt(data.workLifeRating) &&
+             isRatingInt(data.salaryRating) &&
+             isRatingInt(data.managementRating) &&
+             isRatingInt(data.careerGrowthRating) &&
+             isRatingInt(data.workEnvironmentRating) &&
+             isRatingInt(data.jobSecurityRating) &&
+             (!('workloadRating' in data) || isRatingInt(data.workloadRating)) &&
+             (!('autonomyRating' in data) || isRatingInt(data.autonomyRating)) &&
+             (!('studentBehaviourRating' in data) || isRatingInt(data.studentBehaviourRating)) &&
+             (!('parentInteractionRating' in data) || isRatingInt(data.parentInteractionRating)) &&
+             (!('staffCooperationRating' in data) || isRatingInt(data.staffCooperationRating)) &&
+             (!('leavePolicyRating' in data) || isRatingInt(data.leavePolicyRating)) &&
+             (!('salaryRegularityRating' in data) || isRatingInt(data.salaryRegularityRating)) &&
+             (!('profDevRating' in data) || isRatingInt(data.profDevRating)) &&
+             (!('politicsRating' in data) || isRatingInt(data.politicsRating)) &&
+             (!('staffFacilitiesRating' in data) || isRatingInt(data.staffFacilitiesRating)) &&
+             data.pros is string && data.pros.size() >= 5 && data.pros.size() <= 1500 &&
+             data.cons is string && data.cons.size() >= 5 && data.cons.size() <= 1500 &&
+             data.adviceToManagement is string && data.adviceToManagement.size() <= 1000 &&
+             data.recommendsSchool is bool &&
+             (!('optionalMonthlyInr' in data) || (data.optionalMonthlyInr is int && data.optionalMonthlyInr >= 0 && data.optionalMonthlyInr <= 5000000)) &&
+             (!('managementReply' in data) || (data.managementReply is string && data.managementReply.size() <= 1500)) &&
+             data.moderationStatus in ['APPROVED', 'PENDING', 'FLAGGED', 'REMOVED'] &&
+             data.piiFlagged is bool &&
+             data.helpfulCount is int && data.helpfulCount >= 0 &&
+             data.reportCount is int && data.reportCount >= 0 &&
+             (!('edited' in data) || data.edited is bool) &&
+             (!('editCount' in data) || (data.editCount is int && data.editCount >= 0 && data.editCount <= 20));
+    }
+
+    function isValidReviewEditHistory(data) {
+      return data.previousTitle is string && data.previousTitle.size() <= 120 &&
+             data.previousPros is string && data.previousPros.size() >= 1 && data.previousPros.size() <= 1500 &&
+             data.previousCons is string && data.previousCons.size() >= 1 && data.previousCons.size() <= 1500 &&
+             isRatingInt(data.previousOverallRating) &&
+             data.editNote is string && data.editNote.size() <= 200;
+    }
+
+    function isValidSalary(data) {
+      return data.schoolId is string && isValidId(data.schoolId) &&
+             data.schoolName is string && data.schoolName.size() >= 2 && data.schoolName.size() <= 160 &&
+             data.authorUid is string && data.authorUid.size() >= 1 && data.authorUid.size() <= 128 &&
+             data.city is string && data.city.size() >= 2 && data.city.size() <= 80 &&
+             data.state is string && data.state.size() >= 2 && data.state.size() <= 80 &&
+             data.designation is string && data.designation.size() >= 2 && data.designation.size() <= 80 &&
+             data.experienceYears is int && data.experienceYears >= 0 && data.experienceYears <= 60 &&
+             data.monthlySalaryInr is int && data.monthlySalaryInr >= 1000 && data.monthlySalaryInr <= 2000000 &&
+             data.annualCtcInr is int && data.annualCtcInr >= 12000 && data.annualCtcInr <= 30000000 &&
+             data.employmentType is string && data.employmentType.size() >= 2 && data.employmentType.size() <= 60 &&
+             data.benefits is string && data.benefits.size() <= 400 &&
+             data.verified is bool &&
+             data.published is bool;
+    }
+
+    function isValidJob(data) {
+      return data.schoolId is string && isValidId(data.schoolId) &&
+             data.schoolName is string && data.schoolName.size() >= 2 && data.schoolName.size() <= 160 &&
+             data.employerUid is string && data.employerUid.size() >= 1 && data.employerUid.size() <= 128 &&
+             data.city is string && data.city.size() >= 2 && data.city.size() <= 80 &&
+             data.state is string && data.state.size() >= 2 && data.state.size() <= 80 &&
+             data.board in ['CBSE', 'ICSE', 'CISCE', 'IB', 'Cambridge', 'State Board'] &&
+             data.title is string && data.title.size() >= 3 && data.title.size() <= 140 &&
+             data.designation is string && data.designation.size() >= 2 && data.designation.size() <= 80 &&
+             data.employmentType in ['Full-time', 'Part-time', 'Contractual', 'Permanent'] &&
+             data.minSalaryInr is int && data.minSalaryInr >= 0 && data.minSalaryInr <= 2000000 &&
+             data.maxSalaryInr is int && data.maxSalaryInr >= data.minSalaryInr && data.maxSalaryInr <= 3000000 &&
+             data.minExperienceYears is int && data.minExperienceYears >= 0 && data.minExperienceYears <= 40 &&
+             data.description is string && data.description.size() >= 10 && data.description.size() <= 2500 &&
+             data.requirements is string && data.requirements.size() <= 1500 &&
+             data.featured is bool &&
+             data.open is bool &&
+             data.applicantsCount is int && data.applicantsCount >= 0;
+    }
+
+    function isValidJobApplication(data) {
+      return data.jobId is string && isValidId(data.jobId) &&
+             data.schoolId is string && isValidId(data.schoolId) &&
+             data.schoolName is string && data.schoolName.size() >= 2 && data.schoolName.size() <= 160 &&
+             data.jobTitle is string && data.jobTitle.size() >= 2 && data.jobTitle.size() <= 140 &&
+             data.applicantId is string && data.applicantId.size() >= 1 && data.applicantId.size() <= 128 &&
+             data.employerUid is string && data.employerUid.size() >= 1 && data.employerUid.size() <= 128 &&
+             data.applicantName is string && data.applicantName.size() >= 2 && data.applicantName.size() <= 100 &&
+             data.applicantEmail is string && data.applicantEmail.size() >= 3 && data.applicantEmail.size() <= 160 &&
+             data.designation is string && data.designation.size() >= 2 && data.designation.size() <= 80 &&
+             data.experienceYears is int && data.experienceYears >= 0 && data.experienceYears <= 50 &&
+             data.resumeSummary is string && data.resumeSummary.size() >= 10 && data.resumeSummary.size() <= 2500 &&
+             (!('coverNote' in data) || (data.coverNote is string && data.coverNote.size() <= 1000)) &&
+             data.status in ['APPLIED', 'SHORTLISTED', 'INTERVIEW', 'REJECTED', 'OFFERED'];
+    }
+
+    function isValidInterview(data) {
+      return data.schoolId is string && isValidId(data.schoolId) &&
+             data.schoolName is string && data.schoolName.size() >= 2 && data.schoolName.size() <= 160 &&
+             data.authorUid is string && data.authorUid.size() >= 1 && data.authorUid.size() <= 128 &&
+             data.designation is string && data.designation.size() >= 2 && data.designation.size() <= 80 &&
+             data.difficulty in ['Easy', 'Moderate', 'Hard'] &&
+             data.roundsCount is int && data.roundsCount >= 1 && data.roundsCount <= 10 &&
+             data.processSummary is string && data.processSummary.size() >= 10 && data.processSummary.size() <= 2000 &&
+             data.questionsAsked is string && data.questionsAsked.size() >= 5 && data.questionsAsked.size() <= 1500 &&
+             (!('salaryDiscussedInr' in data) || (data.salaryDiscussedInr is int && data.salaryDiscussedInr >= 0 && data.salaryDiscussedInr <= 2000000)) &&
+             data.outcome in ['Selected', 'Rejected', 'Pending', 'Declined Offer'] &&
+             data.overallExperience in ['Positive', 'Neutral', 'Negative'] &&
+             data.published is bool;
+    }
+
+    function isValidVerification(data) {
+      return data.schoolId is string && isValidId(data.schoolId) &&
+             data.schoolName is string && data.schoolName.size() >= 2 && data.schoolName.size() <= 160 &&
+             data.requesterUid is string && data.requesterUid.size() >= 1 && data.requesterUid.size() <= 128 &&
+             data.requesterRole is string && data.requesterRole.size() >= 2 && data.requesterRole.size() <= 80 &&
+             data.officialEmail is string && data.officialEmail.size() >= 5 && data.officialEmail.size() <= 160 &&
+             data.websiteDomain is string && data.websiteDomain.size() >= 3 && data.websiteDomain.size() <= 160 &&
+             data.documentNote is string && data.documentNote.size() >= 5 && data.documentNote.size() <= 1000 &&
+             data.status in ['PENDING', 'APPROVED', 'REJECTED'];
+    }
+
+    function isValidReviewReport(data) {
+      return data.reviewId is string && isValidId(data.reviewId) &&
+             data.schoolId is string && isValidId(data.schoolId) &&
+             data.reporterUid is string && data.reporterUid.size() >= 1 && data.reporterUid.size() <= 128 &&
+             data.reason is string && data.reason.size() >= 5 && data.reason.size() <= 500 &&
+             data.status in ['OPEN', 'RESOLVED'];
+    }
+
+    function isValidBenefit(data) {
+      return data.schoolId is string && isValidId(data.schoolId) &&
+             data.schoolName is string && data.schoolName.size() >= 2 && data.schoolName.size() <= 160 &&
+             data.authorUid is string && data.authorUid.size() >= 1 && data.authorUid.size() <= 128 &&
+             data.category in [
+               'Paid Leaves', 'Medical Insurance', 'Provident Fund', 'Gratuity',
+               'Maternity Benefits', 'Transportation', 'Housing Allowance', 'Meal Facilities',
+               'Staff Discounts', 'Training Allowances', 'Annual Increments', 'Bonus', 'Retirement Benefits'
+             ] &&
+             data.details is string && data.details.size() >= 3 && data.details.size() <= 400 &&
+             data.employerConfirmed is bool &&
+             data.published is bool;
+    }
+
+    function isValidCommunityPost(data) {
+      return data.authorUid is string && data.authorUid.size() >= 1 && data.authorUid.size() <= 128 &&
+             data.authorDisplayLabel is string && data.authorDisplayLabel.size() >= 2 && data.authorDisplayLabel.size() <= 80 &&
+             data.anonymous is bool &&
+             data.topic in [
+               'Teacher Discussions', 'Career Advice', 'Interview Prep', 'Teaching Resources',
+               'Workplace Experiences', 'Salary Discussions', 'Career Growth', 'Professional Development'
+             ] &&
+             data.title is string && data.title.size() >= 5 && data.title.size() <= 140 &&
+             data.body is string && data.body.size() >= 10 && data.body.size() <= 2500 &&
+             data.upvotesCount is int && data.upvotesCount >= 0 &&
+             data.repliesCount is int && data.repliesCount >= 0 &&
+             data.reportCount is int && data.reportCount >= 0 &&
+             data.moderationStatus in ['APPROVED', 'PENDING', 'FLAGGED', 'REMOVED'];
+    }
+
+    function isValidCommunityReply(data) {
+      return data.authorUid is string && data.authorUid.size() >= 1 && data.authorUid.size() <= 128 &&
+             data.authorDisplayLabel is string && data.authorDisplayLabel.size() >= 2 && data.authorDisplayLabel.size() <= 80 &&
+             data.anonymous is bool &&
+             data.body is string && data.body.size() >= 3 && data.body.size() <= 1200;
+    }
+
+    function isValidAuditLog(data) {
+      return data.actorUid is string && data.actorUid.size() >= 1 && data.actorUid.size() <= 128 &&
+             data.actorEmail is string && data.actorEmail.size() >= 3 && data.actorEmail.size() <= 160 &&
+             data.action is string && data.action.size() >= 2 && data.action.size() <= 80 &&
+             data.targetType is string && data.targetType.size() >= 2 && data.targetType.size() <= 60 &&
+             data.targetId is string && data.targetId.size() >= 1 && data.targetId.size() <= 128 &&
+             data.summary is string && data.summary.size() >= 3 && data.summary.size() <= 300;
+    }
+
+    // --- Collection Rules ---
+
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'displayName', 'accountMode', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'displayName', 'accountMode', 'designation', 'city', 'state',
+                         'qualifications', 'skillsSummary', 'experienceYears', 'preferredLocations',
+                         'preferredMinSalaryInr', 'resumeFileName', 'resumeSummary', 'emailNotificationsEnabled',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       isValidUserProfile(incoming());
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'displayName', 'accountMode', 'designation', 'city', 'state',
+                         'qualifications', 'skillsSummary', 'experienceYears', 'preferredLocations',
+                         'preferredMinSalaryInr', 'resumeFileName', 'resumeSummary', 'emailNotificationsEnabled',
+                         'updatedAt'
+                       ]);
+      allow delete: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+
+      match /saved_items/{savedId} {
+        allow get: if isSignedIn() && isValidId(savedId) && request.auth.uid == userId;
+        allow list: if isSignedIn() && request.auth.uid == userId;
+        allow create: if isSignedIn() &&
+                         isValidId(savedId) &&
+                         request.auth.uid == userId &&
+                         incoming().keys().hasAll(['itemId', 'itemType', 'title', 'subtitle', 'createdAt']) &&
+                         incoming().keys().hasOnly(['itemId', 'itemType', 'title', 'subtitle', 'createdAt']) &&
+                         incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                         isValidSavedItem(incoming());
+        allow delete: if isSignedIn() && isValidId(savedId) && request.auth.uid == userId;
+      }
+
+      match /follows/{followId} {
+        allow get: if isSignedIn() && isValidId(followId) && request.auth.uid == userId;
+        allow list: if isSignedIn() && request.auth.uid == userId;
+        allow create: if isSignedIn() &&
+                         isValidId(followId) &&
+                         request.auth.uid == userId &&
+                         incoming().keys().hasAll(['targetId', 'followType', 'label', 'createdAt']) &&
+                         incoming().keys().hasOnly(['targetId', 'followType', 'label', 'createdAt']) &&
+                         incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                         isValidFollowItem(incoming());
+        allow delete: if isSignedIn() && isValidId(followId) && request.auth.uid == userId;
+      }
+    }
+
+    match /admins/{adminUid} {
+      allow get: if isSignedIn() && isValidId(adminUid) && (request.auth.uid == adminUid || isAdmin());
+      allow list: if isAdmin();
+      allow create, update: if isBootstrappedAdmin() &&
+                               isValidId(adminUid) &&
+                               incoming().keys().hasAll(['userId', 'email', 'createdAt']) &&
+                               incoming().keys().hasOnly(['userId', 'email', 'createdAt']) &&
+                               incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                               isValidAdmin(incoming());
+      allow delete: if isBootstrappedAdmin() && isValidId(adminUid);
+    }
+
+    match /schools/{schoolId} {
+      allow get: if isSignedIn() && isValidId(schoolId) &&
+                    (existing().active == true || existing().ownerUid == request.auth.uid || existing().claimedByUid == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() &&
+                     (resource.data.active == true || resource.data.ownerUid == request.auth.uid || resource.data.claimedByUid == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() &&
+                       isValidId(schoolId) &&
+                       incoming().ownerUid == request.auth.uid &&
+                       incoming().keys().hasAll(['ownerUid', 'name', 'city', 'district', 'state', 'pinCode', 'address', 'board', 'schoolType', 'classesOffered', 'establishedYear', 'logoInitials', 'verified', 'sponsored', 'active', 'avgOverall', 'avgWorkLife', 'avgSalary', 'avgManagement', 'avgCareerGrowth', 'avgJobSecurity', 'avgInfrastructure', 'reviewCount', 'parentRating', 'parentReviewCount', 'activeVacanciesCount', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['ownerUid', 'claimedByUid', 'name', 'city', 'district', 'state', 'pinCode', 'address', 'board', 'schoolType', 'classesOffered', 'establishedYear', 'website', 'contactEmail', 'logoInitials', 'verified', 'sponsored', 'active', 'avgOverall', 'avgWorkLife', 'avgSalary', 'avgManagement', 'avgCareerGrowth', 'avgJobSecurity', 'avgInfrastructure', 'reviewCount', 'parentRating', 'parentReviewCount', 'activeVacanciesCount', 'createdAt', 'updatedAt']) &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       (isAdmin() || (incoming().verified == false && incoming().sponsored == false && incoming().avgOverall == 0 && incoming().reviewCount == 0 && incoming().parentRating == 0 && incoming().parentReviewCount == 0)) &&
+                       isValidSchool(incoming());
+      allow update: if isSignedIn() &&
+                       isValidId(schoolId) &&
+                       isValidSchool(incoming()) &&
+                       incoming().ownerUid == existing().ownerUid &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time && (
+                         isAdmin() ||
+                         (existing().claimedByUid == request.auth.uid &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['city', 'district', 'state', 'pinCode', 'address', 'classesOffered', 'website', 'contactEmail', 'updatedAt']))
+                       );
+      allow delete: if isAdmin() && isValidId(schoolId);
+    }
+
+    match /reviews/{reviewId} {
+      allow get: if isSignedIn() && isValidId(reviewId) &&
+                    (existing().moderationStatus == 'APPROVED' || existing().authorUid == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() &&
+                     (resource.data.moderationStatus == 'APPROVED' || resource.data.authorUid == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() &&
+                       isValidId(reviewId) &&
+                       incoming().authorUid == request.auth.uid &&
+                       incoming().keys().hasAll([
+                         'schoolId', 'schoolName', 'authorUid', 'employeeReview', 'employeeStatus',
+                         'designation', 'employmentDuration', 'employmentType',
+                         'overallRating', 'workLifeRating', 'salaryRating', 'managementRating',
+                         'careerGrowthRating', 'workEnvironmentRating', 'jobSecurityRating',
+                         'pros', 'cons', 'adviceToManagement', 'recommendsSchool',
+                         'moderationStatus', 'piiFlagged', 'helpfulCount', 'reportCount', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'schoolId', 'schoolName', 'authorUid', 'employeeReview', 'employeeStatus',
+                         'designation', 'employmentDuration', 'employmentType', 'title',
+                         'overallRating', 'workLifeRating', 'salaryRating', 'managementRating',
+                         'careerGrowthRating', 'workEnvironmentRating', 'jobSecurityRating',
+                         'workloadRating', 'autonomyRating', 'studentBehaviourRating',
+                         'parentInteractionRating', 'staffCooperationRating', 'leavePolicyRating',
+                         'salaryRegularityRating', 'profDevRating', 'politicsRating', 'staffFacilitiesRating',
+                         'pros', 'cons', 'adviceToManagement', 'recommendsSchool', 'optionalMonthlyInr',
+                         'managementReply', 'moderationStatus', 'piiFlagged', 'helpfulCount', 'reportCount',
+                         'edited', 'editCount', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       (incoming().moderationStatus == 'APPROVED' || incoming().moderationStatus == 'PENDING') &&
+                       incoming().helpfulCount == 0 &&
+                       incoming().reportCount == 0 &&
+                       (!('managementReply' in incoming()) || incoming().managementReply == '') &&
+                       (!('edited' in incoming()) || incoming().edited == false) &&
+                       (!('editCount' in incoming()) || incoming().editCount == 0) &&
+                       isValidReview(incoming()) &&
+                       exists(/databases/$(database)/documents/schools/$(incoming().schoolId));
+      allow update: if isSignedIn() &&
+                       isValidId(reviewId) &&
+                       isValidReview(incoming()) &&
+                       incoming().schoolId == existing().schoolId &&
+                       incoming().authorUid == existing().authorUid &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time && (
+                         isAdmin() ||
+                         (existing().authorUid == request.auth.uid &&
+                          incoming().diff(existing()).affectedKeys().hasOnly([
+                            'title', 'overallRating', 'workLifeRating', 'salaryRating', 'managementRating',
+                            'careerGrowthRating', 'workEnvironmentRating', 'jobSecurityRating',
+                            'workloadRating', 'autonomyRating', 'studentBehaviourRating',
+                            'parentInteractionRating', 'staffCooperationRating', 'leavePolicyRating',
+                            'salaryRegularityRating', 'profDevRating', 'politicsRating', 'staffFacilitiesRating',
+                            'pros', 'cons', 'adviceToManagement', 'recommendsSchool',
+                            'edited', 'editCount', 'piiFlagged', 'moderationStatus', 'updatedAt'
+                          ]) &&
+                          (incoming().moderationStatus == 'APPROVED' || incoming().moderationStatus == 'PENDING')) ||
+                         (get(/databases/$(database)/documents/schools/$(existing().schoolId)).data.claimedByUid == request.auth.uid &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['managementReply', 'updatedAt'])) ||
+                         (incoming().diff(existing()).affectedKeys().hasOnly(['helpfulCount', 'updatedAt']) &&
+                          incoming().helpfulCount == existing().helpfulCount + 1 &&
+                          !exists(/databases/$(database)/documents/reviews/$(reviewId)/helpful_votes/$(request.auth.uid))) ||
+                         (incoming().diff(existing()).affectedKeys().hasOnly(['reportCount', 'moderationStatus', 'updatedAt']) &&
+                          incoming().reportCount == existing().reportCount + 1 &&
+                          (incoming().moderationStatus == existing().moderationStatus || incoming().moderationStatus == 'FLAGGED'))
+                       );
+      allow delete: if isSignedIn() && isValidId(reviewId) && (existing().authorUid == request.auth.uid || isAdmin());
+
+      match /helpful_votes/{voterUid} {
+        allow get: if isSignedIn() && voterUid == request.auth.uid;
+        allow create: if isSignedIn() &&
+                         voterUid == request.auth.uid &&
+                         !exists(/databases/$(database)/documents/reviews/$(reviewId)/helpful_votes/$(voterUid)) &&
+                         incoming().keys().hasAll(['voterUid', 'createdAt']) &&
+                         incoming().keys().hasOnly(['voterUid', 'createdAt']) &&
+                         incoming().voterUid == request.auth.uid &&
+                         incoming().createdAt is timestamp && incoming().createdAt <= request.time;
+      }
+
+      match /edit_history/{historyId} {
+        allow get, list: if isSignedIn() && isValidId(historyId);
+        allow create: if isSignedIn() &&
+                         isValidId(historyId) &&
+                         get(/databases/$(database)/documents/reviews/$(reviewId)).data.authorUid == request.auth.uid &&
+                         incoming().keys().hasAll(['previousTitle', 'previousPros', 'previousCons', 'previousOverallRating', 'editNote', 'editedAt']) &&
+                         incoming().keys().hasOnly(['previousTitle', 'previousPros', 'previousCons', 'previousOverallRating', 'editNote', 'editedAt']) &&
+                         incoming().editedAt is timestamp && incoming().editedAt <= request.time &&
+                         isValidReviewEditHistory(incoming());
+      }
+    }
+
+    match /salaries/{salaryId} {
+      allow get: if isSignedIn() && isValidId(salaryId) &&
+                    (existing().published == true || existing().authorUid == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() &&
+                     (resource.data.published == true || resource.data.authorUid == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() &&
+                       isValidId(salaryId) &&
+                       incoming().authorUid == request.auth.uid &&
+                       incoming().keys().hasAll(['schoolId', 'schoolName', 'authorUid', 'city', 'state', 'designation', 'experienceYears', 'monthlySalaryInr', 'annualCtcInr', 'employmentType', 'benefits', 'verified', 'published', 'createdAt']) &&
+                       incoming().keys().hasOnly(['schoolId', 'schoolName', 'authorUid', 'city', 'state', 'designation', 'experienceYears', 'monthlySalaryInr', 'annualCtcInr', 'employmentType', 'benefits', 'verified', 'published', 'createdAt']) &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().published == true &&
+                       (incoming().verified == false || isAdmin() || get(/databases/$(database)/documents/schools/$(incoming().schoolId)).data.claimedByUid == request.auth.uid) &&
+                       isValidSalary(incoming()) &&
+                       exists(/databases/$(database)/documents/schools/$(incoming().schoolId));
+      allow update: if isAdmin() &&
+                       isValidId(salaryId) &&
+                       isValidSalary(incoming()) &&
+                       incoming().authorUid == existing().authorUid &&
+                       incoming().createdAt == existing().createdAt;
+      allow delete: if isSignedIn() && isValidId(salaryId) && (existing().authorUid == request.auth.uid || isAdmin());
+    }
+
+    match /benefits/{benefitId} {
+      allow get: if isSignedIn() && isValidId(benefitId) &&
+                    (existing().published == true || existing().authorUid == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() &&
+                     (resource.data.published == true || resource.data.authorUid == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() &&
+                       isValidId(benefitId) &&
+                       incoming().authorUid == request.auth.uid &&
+                       incoming().published == true &&
+                       incoming().keys().hasAll(['schoolId', 'schoolName', 'authorUid', 'category', 'details', 'employerConfirmed', 'published', 'createdAt']) &&
+                       incoming().keys().hasOnly(['schoolId', 'schoolName', 'authorUid', 'category', 'details', 'employerConfirmed', 'published', 'createdAt']) &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       (incoming().employerConfirmed == false || isAdmin() || get(/databases/$(database)/documents/schools/$(incoming().schoolId)).data.claimedByUid == request.auth.uid) &&
+                       isValidBenefit(incoming()) &&
+                       exists(/databases/$(database)/documents/schools/$(incoming().schoolId));
+      allow delete: if isSignedIn() && isValidId(benefitId) && (existing().authorUid == request.auth.uid || isAdmin());
+    }
+
+    match /jobs/{jobId} {
+      allow get: if isSignedIn() && isValidId(jobId) &&
+                    (existing().open == true || existing().employerUid == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() &&
+                     (resource.data.open == true || resource.data.employerUid == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() &&
+                       isValidId(jobId) &&
+                       incoming().employerUid == request.auth.uid &&
+                       incoming().keys().hasAll(['schoolId', 'schoolName', 'employerUid', 'city', 'state', 'board', 'title', 'designation', 'employmentType', 'minSalaryInr', 'maxSalaryInr', 'minExperienceYears', 'description', 'requirements', 'featured', 'open', 'applicantsCount', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['schoolId', 'schoolName', 'employerUid', 'city', 'state', 'board', 'title', 'designation', 'employmentType', 'minSalaryInr', 'maxSalaryInr', 'minExperienceYears', 'description', 'requirements', 'featured', 'open', 'applicantsCount', 'createdAt', 'updatedAt']) &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       incoming().applicantsCount == 0 &&
+                       (incoming().featured == false || isAdmin()) &&
+                       isValidJob(incoming()) &&
+                       exists(/databases/$(database)/documents/schools/$(incoming().schoolId));
+      allow update: if isSignedIn() &&
+                       isValidId(jobId) &&
+                       isValidJob(incoming()) &&
+                       incoming().schoolId == existing().schoolId &&
+                       incoming().employerUid == existing().employerUid &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time && (
+                         isAdmin() ||
+                         (existing().employerUid == request.auth.uid &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'designation', 'employmentType', 'minSalaryInr', 'maxSalaryInr', 'minExperienceYears', 'description', 'requirements', 'open', 'updatedAt'])) ||
+                         (incoming().diff(existing()).affectedKeys().hasOnly(['applicantsCount', 'updatedAt']) &&
+                          incoming().applicantsCount == existing().applicantsCount + 1)
+                       );
+      allow delete: if isSignedIn() && isValidId(jobId) && (existing().employerUid == request.auth.uid || isAdmin());
+    }
+
+    match /job_applications/{applicationId} {
+      allow get: if isSignedIn() && isValidId(applicationId) &&
+                    (existing().applicantId == request.auth.uid || existing().employerUid == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() &&
+                     (resource.data.applicantId == request.auth.uid || resource.data.employerUid == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() &&
+                       isValidId(applicationId) &&
+                       incoming().applicantId == request.auth.uid &&
+                       incoming().status == 'APPLIED' &&
+                       incoming().keys().hasAll(['jobId', 'schoolId', 'schoolName', 'jobTitle', 'applicantId', 'employerUid', 'applicantName', 'applicantEmail', 'designation', 'experienceYears', 'resumeSummary', 'status', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['jobId', 'schoolId', 'schoolName', 'jobTitle', 'applicantId', 'employerUid', 'applicantName', 'applicantEmail', 'designation', 'experienceYears', 'resumeSummary', 'coverNote', 'status', 'createdAt', 'updatedAt']) &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       isValidJobApplication(incoming()) &&
+                       exists(/databases/$(database)/documents/jobs/$(incoming().jobId)) &&
+                       get(/databases/$(database)/documents/jobs/$(incoming().jobId)).data.employerUid == incoming().employerUid;
+      allow update: if isSignedIn() &&
+                       isValidId(applicationId) &&
+                       isValidJobApplication(incoming()) &&
+                       incoming().jobId == existing().jobId &&
+                       incoming().applicantId == existing().applicantId &&
+                       incoming().employerUid == existing().employerUid &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time && (
+                         isAdmin() ||
+                         (existing().employerUid == request.auth.uid &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']))
+                       );
+      allow delete: if isSignedIn() && isValidId(applicationId) && (existing().applicantId == request.auth.uid || isAdmin());
+    }
+
+    match /interviews/{interviewId} {
+      allow get: if isSignedIn() && isValidId(interviewId) &&
+                    (existing().published == true || existing().authorUid == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() &&
+                     (resource.data.published == true || resource.data.authorUid == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() &&
+                       isValidId(interviewId) &&
+                       incoming().authorUid == request.auth.uid &&
+                       incoming().published == true &&
+                       incoming().keys().hasAll(['schoolId', 'schoolName', 'authorUid', 'designation', 'difficulty', 'roundsCount', 'processSummary', 'questionsAsked', 'outcome', 'overallExperience', 'published', 'createdAt']) &&
+                       incoming().keys().hasOnly(['schoolId', 'schoolName', 'authorUid', 'designation', 'difficulty', 'roundsCount', 'processSummary', 'questionsAsked', 'salaryDiscussedInr', 'outcome', 'overallExperience', 'published', 'createdAt']) &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       isValidInterview(incoming()) &&
+                       exists(/databases/$(database)/documents/schools/$(incoming().schoolId));
+      allow delete: if isSignedIn() && isValidId(interviewId) && (existing().authorUid == request.auth.uid || isAdmin());
+    }
+
+    match /community_posts/{postId} {
+      allow get: if isSignedIn() && isValidId(postId) &&
+                    (existing().moderationStatus == 'APPROVED' || existing().authorUid == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() &&
+                     (resource.data.moderationStatus == 'APPROVED' || resource.data.authorUid == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() &&
+                       isValidId(postId) &&
+                       incoming().authorUid == request.auth.uid &&
+                       incoming().keys().hasAll(['authorUid', 'authorDisplayLabel', 'anonymous', 'topic', 'title', 'body', 'upvotesCount', 'repliesCount', 'reportCount', 'moderationStatus', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['authorUid', 'authorDisplayLabel', 'anonymous', 'topic', 'title', 'body', 'upvotesCount', 'repliesCount', 'reportCount', 'moderationStatus', 'createdAt', 'updatedAt']) &&
+                       incoming().upvotesCount == 0 &&
+                       incoming().repliesCount == 0 &&
+                       incoming().reportCount == 0 &&
+                       (incoming().moderationStatus == 'APPROVED' || incoming().moderationStatus == 'PENDING') &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       isValidCommunityPost(incoming());
+      allow update: if isSignedIn() &&
+                       isValidId(postId) &&
+                       isValidCommunityPost(incoming()) &&
+                       incoming().authorUid == existing().authorUid &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time && (
+                         isAdmin() ||
+                         (incoming().diff(existing()).affectedKeys().hasOnly(['upvotesCount', 'updatedAt']) &&
+                          incoming().upvotesCount == existing().upvotesCount + 1 &&
+                          !exists(/databases/$(database)/documents/community_posts/$(postId)/upvotes/$(request.auth.uid))) ||
+                         (incoming().diff(existing()).affectedKeys().hasOnly(['repliesCount', 'updatedAt']) &&
+                          incoming().repliesCount == existing().repliesCount + 1) ||
+                         (incoming().diff(existing()).affectedKeys().hasOnly(['reportCount', 'moderationStatus', 'updatedAt']) &&
+                          incoming().reportCount == existing().reportCount + 1 &&
+                          (incoming().moderationStatus == existing().moderationStatus || incoming().moderationStatus == 'FLAGGED'))
+                       );
+      allow delete: if isSignedIn() && isValidId(postId) && (existing().authorUid == request.auth.uid || isAdmin());
+
+      match /upvotes/{voterUid} {
+        allow get: if isSignedIn() && voterUid == request.auth.uid;
+        allow create: if isSignedIn() &&
+                         voterUid == request.auth.uid &&
+                         !exists(/databases/$(database)/documents/community_posts/$(postId)/upvotes/$(voterUid)) &&
+                         incoming().keys().hasAll(['voterUid', 'createdAt']) &&
+                         incoming().keys().hasOnly(['voterUid', 'createdAt']) &&
+                         incoming().voterUid == request.auth.uid &&
+                         incoming().createdAt is timestamp && incoming().createdAt <= request.time;
+      }
+
+      match /replies/{replyId} {
+        allow get, list: if isSignedIn();
+        allow create: if isSignedIn() &&
+                         isValidId(replyId) &&
+                         incoming().authorUid == request.auth.uid &&
+                         incoming().keys().hasAll(['authorUid', 'authorDisplayLabel', 'anonymous', 'body', 'createdAt']) &&
+                         incoming().keys().hasOnly(['authorUid', 'authorDisplayLabel', 'anonymous', 'body', 'createdAt']) &&
+                         incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                         isValidCommunityReply(incoming());
+        allow delete: if isSignedIn() && isValidId(replyId) && (existing().authorUid == request.auth.uid || isAdmin());
+      }
+    }
+
+    match /school_verifications/{verificationId} {
+      allow get: if isSignedIn() && isValidId(verificationId) &&
+                    (existing().requesterUid == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() &&
+                     (resource.data.requesterUid == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() &&
+                       isValidId(verificationId) &&
+                       incoming().requesterUid == request.auth.uid &&
+                       incoming().status == 'PENDING' &&
+                       incoming().keys().hasAll(['schoolId', 'schoolName', 'requesterUid', 'requesterRole', 'officialEmail', 'websiteDomain', 'documentNote', 'status', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['schoolId', 'schoolName', 'requesterUid', 'requesterRole', 'officialEmail', 'websiteDomain', 'documentNote', 'status', 'createdAt', 'updatedAt']) &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       isValidVerification(incoming()) &&
+                       exists(/databases/$(database)/documents/schools/$(incoming().schoolId));
+      allow update: if isAdmin() &&
+                       isValidId(verificationId) &&
+                       isValidVerification(incoming()) &&
+                       incoming().schoolId == existing().schoolId &&
+                       incoming().requesterUid == existing().requesterUid &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time;
+      allow delete: if isAdmin() && isValidId(verificationId);
+    }
+
+    match /review_reports/{reportId} {
+      allow get: if isSignedIn() && isValidId(reportId) &&
+                    (existing().reporterUid == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() &&
+                     (resource.data.reporterUid == request.auth.uid || isAdmin());
+      allow create: if isSignedIn() &&
+                       isValidId(reportId) &&
+                       incoming().reporterUid == request.auth.uid &&
+                       incoming().status == 'OPEN' &&
+                       incoming().keys().hasAll(['reviewId', 'schoolId', 'reporterUid', 'reason', 'status', 'createdAt']) &&
+                       incoming().keys().hasOnly(['reviewId', 'schoolId', 'reporterUid', 'reason', 'status', 'createdAt']) &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       isValidReviewReport(incoming()) &&
+                       exists(/databases/$(database)/documents/reviews/$(incoming().reviewId));
+      allow update: if isAdmin() &&
+                       isValidId(reportId) &&
+                       isValidReviewReport(incoming()) &&
+                       incoming().reviewId == existing().reviewId &&
+                       incoming().reporterUid == existing().reporterUid &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['status']);
+      allow delete: if isAdmin() && isValidId(reportId);
+    }
+
+    match /audit_logs/{logId} {
+      allow get, list: if isAdmin();
+      allow create: if isAdmin() &&
+                       isValidId(logId) &&
+                       incoming().actorUid == request.auth.uid &&
+                       incoming().keys().hasAll(['actorUid', 'actorEmail', 'action', 'targetType', 'targetId', 'summary', 'createdAt']) &&
+                       incoming().keys().hasOnly(['actorUid', 'actorEmail', 'action', 'targetType', 'targetId', 'summary', 'createdAt']) &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       isValidAuditLog(incoming());
+    }
+  }
+}
